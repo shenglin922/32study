@@ -34,6 +34,8 @@
 
 #include "temp_task.h"
 #include "w25q64.h"
+#include "flash_cfg.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -129,7 +131,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   W25Q64_Init();
   g_flash_id = W25Q64_ReadID();
-
+  FlashCfg_Init(&g_alarm_th_x100);
   HAL_TIM_Base_Start(&htim2);
   modbus_init();
   rb_init(&uart1_rb);                  
@@ -548,7 +550,7 @@ void StartCliTask(void const * argument)
                        g_temp_x100 / 100, (g_temp_x100 >= 0 ? g_temp_x100 % 100 : -g_temp_x100 % 100),
                        g_dev_status, g_alarm_th_x100,
                        (unsigned long)wm_mb, (unsigned long)wm_temp, (unsigned long)wm_cli,
-                       (unsigned int)free_heap),g_flash_id;
+                       (unsigned int)free_heap,g_flash_id);
     HAL_UART_Transmit(&huart1, (uint8_t *)buf, len, 100);
 
     osDelay(3000);

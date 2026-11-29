@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "temp_task.h"
+#include "flash_cfg.h"
 
 extern RingBuf uart2_rb;                
 extern UART_HandleTypeDef huart2;
@@ -152,6 +153,7 @@ static void mb_handle_frame(const uint8_t *f, uint16_t len)
         if (xSemaphoreTake(g_reg_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
             g_alarm_th_x100 = val;
             xSemaphoreGive(g_reg_mutex);
+            FlashCfg_Save(val);
         } else {
             mb_send_exception(0x06, 0x04);
             return;
