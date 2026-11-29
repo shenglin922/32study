@@ -33,6 +33,7 @@
 
 
 #include "temp_task.h"
+#include "w25q64.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -67,6 +68,8 @@ RingBuf uart2_rb;
 extern uint8_t rx1_byte;
 extern uint8_t rx2_byte;
 uint8_t c;
+
+uint32_t g_flash_id = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -124,6 +127,9 @@ int main(void)
   MX_USART2_UART_Init();
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
+  W25Q64_Init();
+  g_flash_id = W25Q64_ReadID();
+
   HAL_TIM_Base_Start(&htim2);
   modbus_init();
   rb_init(&uart1_rb);                  
@@ -538,11 +544,11 @@ void StartCliTask(void const * argument)
     size_t free_heap    = xPortGetFreeHeapSize();
 
     int len = snprintf(buf, sizeof(buf),
-                       "[RTOS] T=%d.%02dC ST=%u TH=%d | StackFree(B): MB=%lu TMP=%lu CLI=%lu | HeapFree=%u\r\n",
+                       "[RTOS] T=%d.%02dC ST=%u TH=%d | StackFree(B): MB=%lu TMP=%lu CLI=%lu | HeapFree=%u\r\n  ID=0x%06lX\r\n",
                        g_temp_x100 / 100, (g_temp_x100 >= 0 ? g_temp_x100 % 100 : -g_temp_x100 % 100),
                        g_dev_status, g_alarm_th_x100,
                        (unsigned long)wm_mb, (unsigned long)wm_temp, (unsigned long)wm_cli,
-                       (unsigned int)free_heap);
+                       (unsigned int)free_heap),g_flash_id;
     HAL_UART_Transmit(&huart1, (uint8_t *)buf, len, 100);
 
     osDelay(3000);
