@@ -566,6 +566,11 @@
                 </FileArmAds>
               </FileOption>
             </File>
+            <File>
+              <FileName>flash_log.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\flash_log.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

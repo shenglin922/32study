@@ -35,7 +35,7 @@
 #include "temp_task.h"
 #include "w25q64.h"
 #include "flash_cfg.h"
-
+#include "flash_log.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -72,6 +72,8 @@ extern uint8_t rx2_byte;
 uint8_t c;
 
 uint32_t g_flash_id = 0;
+
+SemaphoreHandle_t g_flash_mutex = NULL;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -132,6 +134,10 @@ int main(void)
   W25Q64_Init();
   g_flash_id = W25Q64_ReadID();
   FlashCfg_Init(&g_alarm_th_x100);
+
+  FlashLog_Init();
+  g_flash_mutex = xSemaphoreCreateMutex();
+
   HAL_TIM_Base_Start(&htim2);
   modbus_init();
   rb_init(&uart1_rb);                  
@@ -518,9 +524,13 @@ void StartTempTask(void const * argument)
 {
   /* USER CODE BEGIN StartTempTask */
   /* Infinite loop */
-  for(;;)
-  {
-    temp_task_rtos_step();
+  static uint8_t log_div = 0;
+  if (++log_div >= 12U) {
+      log_div = 0;
+      if (xSemaphoreTake(g_flash_mutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+         FlashLog_Append(g_temp_x100,g_dev_status);
+         xSemaphoreGive(g_flash_mutex);
+     }
   }
   /* USER CODE END StartTempTask */
 }
@@ -546,11 +556,11 @@ void StartCliTask(void const * argument)
     size_t free_heap    = xPortGetFreeHeapSize();
 
     int len = snprintf(buf, sizeof(buf),
-                       "[RTOS] T=%d.%02dC ST=%u TH=%d | StackFree(B): MB=%lu TMP=%lu CLI=%lu | HeapFree=%u\r\n  ID=0x%06lX\r\n",
+                       "[RTOS] T=%d.%02dC ST=%u TH=%d | StackFree(B): MB=%lu TMP=%lu CLI=%lu | HeapFree=%u\r\n  ID=0x%06lX\r\n  LOG=%lu\r\n",
                        g_temp_x100 / 100, (g_temp_x100 >= 0 ? g_temp_x100 % 100 : -g_temp_x100 % 100),
                        g_dev_status, g_alarm_th_x100,
                        (unsigned long)wm_mb, (unsigned long)wm_temp, (unsigned long)wm_cli,
-                       (unsigned int)free_heap,g_flash_id);
+                       (unsigned int)free_heap,g_flash_id,(unsigned long)FlashLog_GetCount());
     HAL_UART_Transmit(&huart1, (uint8_t *)buf, len, 100);
 
     osDelay(3000);

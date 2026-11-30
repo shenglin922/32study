@@ -5,15 +5,17 @@
 #include <string.h>
 #include "temp_task.h"
 #include "flash_cfg.h"
+#include "flash_log.h"
 
 extern RingBuf uart2_rb;                
 extern UART_HandleTypeDef huart2;
 uint8_t rx2_byte;
 uint8_t rx1_byte;
+extern SemaphoreHandle_t g_flash_mutex;
 
 #define MB_SLAVE_ADDR   0x01
 #define MB_GAP_MS       5               /* 帧间静默超时，先放宽，后面再收紧 */
-#define REG_COUNT 3
+#define REG_COUNT 5
 
 
 static uint8_t  frame[MB_MAX_FRAME];
@@ -107,6 +109,20 @@ static void mb_handle_frame(const uint8_t *f, uint16_t len)
             return;
         }
 
+        /* 新增：若请求包含 Reg 3 或 Reg 4，先单独用 g_flash_mutex 读取 SPI Flash */
+        uint16_t hist_cnt  = 0;
+        uint16_t hist_temp = 0;
+        if (addr + num > 3) {
+            TempLogRecord_t rec;
+            uint8_t ok = 0;
+            hist_cnt = (uint16_t)FlashLog_GetCount();
+            if (xSemaphoreTake(g_flash_mutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+                ok = FlashLog_ReadLatest(0, &rec);
+                xSemaphoreGive(g_flash_mutex);
+            }
+            hist_temp = ok ? (uint16_t)rec.temp_x100 : 0;
+        }
+
         uint8_t r[5 + 2 * 16];
         uint8_t sensor_err = 0;
         if (xSemaphoreTake(g_reg_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
@@ -117,7 +133,15 @@ static void mb_handle_frame(const uint8_t *f, uint16_t len)
                 r[1] = 0x03;
                 r[2] = num * 2;
                 for (uint16_t i = 0; i < num; i++) {
-                    uint16_t v = reg_read(addr + i);
+                    uint16_t reg_idx = addr + i;
+                    uint16_t v = 0;
+                    if (reg_idx < 3) {
+                        v = reg_read(reg_idx);      /* 0~2 走你原有的内存读取函数 */
+                    } else if (reg_idx == 3) {
+                        v = hist_cnt;               /* 0x0003: 历史记录总条数 */
+                    } else if (reg_idx == 4) {
+                        v = hist_temp;              /* 0x0004: 最新一条历史温度 */
+                    }
                     r[3 + 2 * i] = v >> 8;
                     r[4 + 2 * i] = v & 0xFF;
                 }
@@ -159,6 +183,10 @@ static void mb_handle_frame(const uint8_t *f, uint16_t len)
             return;
         }
 
+        if (xSemaphoreTake(g_flash_mutex, pdMS_TO_TICKS(500)) == pdTRUE) {
+             FlashCfg_Save(val);
+            xSemaphoreGive(g_flash_mutex);
+        }
         uint8_t echo[8];
         memcpy(echo, f, 6);
         mb_send(echo, 6);
