@@ -435,6 +435,11 @@
               <FilePath>..\Core\Src\w25q64.c</FilePath>
             </File>
             <File>
+              <FileName>flash_cfg.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\flash_cfg.c</FilePath>
+            </File>
+            <File>
               <FileName>main.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/main.c</FilePath>
@@ -560,11 +565,6 @@
                   </Cads>
                 </FileArmAds>
               </FileOption>
-            </File>
-            <File>
-              <FileName>flash_cfg.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Core\Src\flash_cfg.c</FilePath>
             </File>
           </Files>
         </Group>
